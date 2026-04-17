@@ -30,8 +30,17 @@ uint16_t vueltas = 0;
 unsigned long lastKmUpdate = 0;
 // 30 minutos = 1000ms * 60s * 30m = 1,800,000
 const unsigned long KM_UPDATE_INTERVAL = 1800000;
-const uint16_t KM_PER_TICK = 425;
+const uint16_t KM_PER_TICK = 425;       // km sumados cada 30 min
 const uint32_t WORLD_LAP_KM = 40000;
+
+// --------------------
+// Alternancia KM / Horas
+// --------------------
+// Duración de cada modo en ms
+const unsigned long DISPLAY_KM_DURATION    = 5000; // 5s mostrando KM
+const unsigned long DISPLAY_HOURS_DURATION = 3000; // 3s mostrando Horas
+unsigned long lastDisplayToggle = 0;
+bool showingHours = false;              // false = KM, true = Horas
 
 // --------------------
 // Variables de Animación (Nubes)
@@ -159,15 +168,33 @@ void drawUI() {
   display.setCursor(18, 4); // Ajustado para alinear con el icono
   display.print(vueltas);
 
-  // --- Esquina Superior Derecha: Kilómetros ---
-  // Formato: 00850 KM
-  // Calculamos posición X aproximada.
-  // Caracter ancho aprox 6px. "00000 KM" son ~8 chars -> ~48px
-  // 128 - 50 = 78 aprox
+  // --- Esquina Superior Derecha: KM u Horas (alternando) ---
+  // Actualizar estado de alternancia
+  // KM se muestra 5s, Horas se muestra 3s
+  unsigned long now = millis();
+  unsigned long currentDuration = showingHours ? DISPLAY_HOURS_DURATION : DISPLAY_KM_DURATION;
+  if (now - lastDisplayToggle >= currentDuration) {
+    lastDisplayToggle = now;
+    showingHours = !showingHours;
+  }
 
-  char buffer[10];
-  sprintf(buffer, "%05ld KM",
-          kilometros); // %05ld para rellenar con ceros long int
+  char buffer[12];
+  if (showingHours) {
+    // Calcular horas: cada KM_PER_TICK km = 0.5 hs
+    // Total ticks acumulados en la vuelta actual
+    uint32_t totalKm = (uint32_t)vueltas * WORLD_LAP_KM + kilometros;
+    uint32_t ticks = totalKm / KM_PER_TICK;
+    uint16_t horasEnteras = ticks / 2;
+    bool medioHora = (ticks % 2) != 0;
+    if (medioHora) {
+      sprintf(buffer, "%u.5 HS", horasEnteras);
+    } else {
+      sprintf(buffer, "%u HS", horasEnteras);
+    }
+  } else {
+    // Mostrar kilómetros: formato 00850 KM
+    sprintf(buffer, "%05ld KM", kilometros);
+  }
 
   int16_t x1, y1;
   uint16_t w, h;
